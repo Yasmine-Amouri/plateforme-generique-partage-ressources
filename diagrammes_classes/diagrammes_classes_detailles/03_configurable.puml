@@ -95,6 +95,15 @@ package "Noyau" {
           OU
           NON
         }
+        class RegleTarification <<entité>> {
+          +evaluer(contexte : ContexteEvaluation) : Boolean
+        }
+        class RegleValidation <<entité>> {
+          +evaluer(contexte : ContexteEvaluation) : Boolean
+        }
+        class RegleEligibilite <<entité>> {
+          +evaluer(contexte : ContexteEvaluation) : Boolean
+        }
       }
 
       package "Types de zones" {
@@ -216,18 +225,33 @@ DefinitionTransition "0..*" --> "0..1" IRegle : garde
 RegleElementaire ..|> IRegle
 RegleComposite ..|> IRegle
 RegleComposite o--> "1..*" IRegle : regles
+
+' Pattern Strategy : stratégies concrètes
+RegleElementaire <|-- RegleTarification
+RegleElementaire <|-- RegleValidation
+RegleElementaire <|-- RegleEligibilite
 IRegle ..> ContexteEvaluation
 
 note bottom of IRegle
-  Pattern Composite
-  Une règle composée se traite comme une règle élémentaire
+  Patterns Strategy et Composite
+  Strategy : RegleTarification, RegleValidation et RegleEligibilite
+  sont des stratégies interchangeables, exécutées par MoteurRegles.
+  Composite : une règle composée se traite comme une règle élémentaire
   (tarification composée de durée, horaire, profil, abonnement...)
   IRegle est un contrat du noyau (Points d'extension) :
   une extension peut fournir ses propres règles.
 end note
 
+note right of DefinitionEtat
+  Pattern State (piloté par les données)
+  Contexte : Ressource ou Reservation (état courant)
+  État : DefinitionEtat (ex. Disponible, Réservée, Indisponible)
+  Transitions : DefinitionTransition (garde : IRegle)
+  Le comportement est exécuté par ControleurCycleVie.
+end note
+
 note right of RegleElementaire
-  Le genre identifie l'implémentation de la règle,
+  Le genre identifie la sous-classe de règle,
   y compris celles fournies par une extension.
   Les paramètres permettent de configurer cette règle.
   L'évaluation peut être déléguée à l'extension correspondante.

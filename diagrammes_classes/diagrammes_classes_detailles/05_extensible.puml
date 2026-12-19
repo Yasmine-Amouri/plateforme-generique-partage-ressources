@@ -140,7 +140,8 @@ legend bottom
   les modules propres à un domaine réalisent IExtensionDomaine.
 
   Les extensions peuvent également implémenter IRegle
-  pour fournir leurs propres règles (non représenté).
+  et IFabriqueRegle pour fournir leurs propres règles
+  et leurs propres fabriques (non représenté).
 
   Le noyau ne dépend d'aucune classe de ce paquetage.
 endlegend

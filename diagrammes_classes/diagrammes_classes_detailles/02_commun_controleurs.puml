@@ -62,6 +62,15 @@ package "Noyau" {
           +consulter(criteres : Criteres) : List<Ressource>
           +rechercherDisponibles(debut : DateHeure, fin : DateHeure, criteres : Criteres) : List<Ressource>
         }
+        abstract class FabriqueRessource <<abstract>> {
+          +creerRessource(donnees : DonneesRessource) : Ressource
+        }
+        class FabriqueSalle <<contrôleur>> {
+          +creerRessource(donnees : DonneesRessource) : Ressource
+        }
+        class FabriqueEquipement <<contrôleur>> {
+          +creerRessource(donnees : DonneesRessource) : Ressource
+        }
         class ControleurCycleVie <<contrôleur>> {
           +verifierTransition(idEntite : Long, evenement : String) : Boolean
           +appliquerTransition(idEntite : Long, evenement : String) : DefinitionEtat
@@ -95,9 +104,24 @@ package "Noyau" {
           +retirerObservateur(observateur : IObservateurReservation)
           +notifierObservateurs(reservation : Reservation)
         }
-        class ControleurUsage <<contrôleur>> {
+        class ControleurUsage <<contrôleur, façade>> {
           +prendre(ressourceId : Long, utilisateurId : Long) : Reservation
           +retourner(reservationId : Long) : Reservation
+        }
+
+        abstract class HandlerReservation <<handler>> {
+          -suivant : HandlerReservation
+          +setNext(suivant : HandlerReservation)
+          +handle(demande : Reservation)
+        }
+        class HandlerEligibilite <<handler>> {
+          +handle(demande : Reservation)
+        }
+        class HandlerDisponibilite <<handler>> {
+          +handle(demande : Reservation)
+        }
+        class HandlerReglesMetier <<handler>> {
+          +handle(demande : Reservation)
         }
       }
 
@@ -134,6 +158,7 @@ package "Noyau" {
       package "Organisation et utilisateurs" as MUtil {
       }
       package "Ressources" as MRes {
+        class Ressource <<entité>>
       }
       package "Zones" as MZon {
       }
@@ -176,11 +201,69 @@ note right of IObservateurReservation
   ControleurTracabilite
 end note
 
+' Pattern Factory Method
+FabriqueRessource <|-- FabriqueSalle
+FabriqueRessource <|-- FabriqueEquipement
+ControleurRessource ..> FabriqueRessource : utilise
+FabriqueRessource ..> Ressource : «crée»
+
+note right of FabriqueRessource
+  Pattern Factory Method
+  Créateur : FabriqueRessource (abstrait)
+  Créateurs concrets : FabriqueSalle, FabriqueEquipement
+  (exemples ; un par type de ressource à créer)
+  Produit : Ressource
+  Client : ControleurRessource.ajouter(donnees)
+
+  Chaque fabrique concrète crée la Ressource de son type :
+  valeurs d'attributs initiales (ValeurAttribut)
+  et état initial du cycle de vie (DefinitionEtat).
+end note
+
+' Pattern Chain of Responsibility
+HandlerReservation <|-- HandlerEligibilite
+HandlerReservation <|-- HandlerDisponibilite
+HandlerReservation <|-- HandlerReglesMetier
+HandlerReservation o--> "0..1" HandlerReservation : suivant
+HandlerDisponibilite ..> ControleurRessource
+HandlerReglesMetier ..> MoteurRegles
+
+note right of HandlerReservation
+  Pattern Chain of Responsibility
+  Chaîne assemblée avec setNext() :
+  Éligibilité -> Disponibilité -> Règles métier.
+  Chaque maillon refuse la demande ou la transmet
+  au suivant ; si le dernier valide, la réservation
+  est acceptée.
+end note
+
+note left of ControleurUsage
+  Pattern Facade
+  Point d'accès unique à la réservation, à la
+  facturation et à la gestion des ressources :
+  prendre() et retourner() orchestrent
+  ControleurReservation, ControleurFacturation
+  et ControleurRessource.
+end note
+
+note right of MoteurRegles
+  Pattern Strategy (contexte)
+  Exécute la stratégie IRegle reçue
+  (tarification, validation, éligibilité).
+end note
+
+note right of ControleurCycleVie
+  Pattern State (piloté par les données)
+  Applique les transitions du cycle de vie
+  défini par DefinitionEtat et DefinitionTransition
+  (voir 03_configurable.puml).
+end note
+
 ' Collaborations entre contrôleurs
 ControleurUsage ..> ControleurReservation
 ControleurUsage ..> ControleurFacturation
 ControleurUsage ..> ControleurRessource
-ControleurReservation ..> MoteurRegles
+ControleurReservation ..> HandlerReservation : premier maillon
 ControleurReservation ..> ControleurCycleVie
 ControleurRessource ..> ControleurCycleVie
 ControleurSignalement ..> ControleurRessource
@@ -201,6 +284,7 @@ CUtil ..> MUtil : «use»
 CRes ..> MRes : «use»
 CZon ..> MZon : «use»
 CRsv ..> MRsv : «use»
+CRsv ..> MUtil : «use»
 CFac ..> MFac : «use»
 CSui ..> MSui : «use»
 
@@ -219,7 +303,8 @@ CSui ..> "Interfaces"
 legend bottom
   Chaque contrôleur indique son sous-système du diagramme de paquetages
   par son sous-paquetage fonctionnel.
-  Les modèles et le paquetage Configurable sont montrés vides :
+  Les modèles et le paquetage Configurable sont montrés vides
+  (sauf Ressource, produit de la fabrique) :
   voir 01_commun_modeles.puml et 03_configurable.puml.
   IRegle et ContexteEvaluation appartiennent aux Points d'extension.
 endlegend

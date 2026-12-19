@@ -77,11 +77,14 @@ IExtensionDomaine ..> ContexteExtension
 IRegle ..> ContexteEvaluation
 
 note right of IRegle
-  Contrat des conditions configurables,
-  évaluées par MoteurRegles.
+  Patterns Strategy et Composite
+  Strategy : contrat commun des algorithmes
+  interchangeables (tarification, validation,
+  éligibilité), choisis et exécutés par MoteurRegles.
+  Composite : une règle composée se traite
+  comme une règle élémentaire.
 
   Implémenté dans Configurable
-  (RegleElementaire, RegleComposite : Composite)
   et par les extensions qui fournissent
   leurs propres règles.
 end note
