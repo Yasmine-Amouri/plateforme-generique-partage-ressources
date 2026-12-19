@@ -1,0 +1,114 @@
+@startuml
+title Diagramme de déploiement : plateforme générique de partage de ressources
+
+skinparam monochrome true
+skinparam backgroundColor white
+skinparam defaultFontColor black
+skinparam packageStyle rectangle
+skinparam dpi 120
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam linetype ortho
+
+top to bottom direction
+
+' =====================================
+' APPAREIL UTILISATEUR
+' =====================================
+
+node "Appareil de l'utilisateur" <<device>> as Appareil {
+  node "Navigateur / application mobile" <<execution environment>> as Client {
+    artifact "Application cliente\n(paquet web / mobile)" <<exécutable>> as ArtClient
+  }
+}
+
+' =====================================
+' SERVEUR D'APPLICATION
+' =====================================
+
+node "Serveur d'application" <<device>> as Serveur {
+  node "Machine virtuelle / conteneur" <<execution environment>> as Env {
+    artifact "noyau" <<exécutable>> as ArtNoyau
+    artifact "adaptateur-paiement" <<exécutable>> as ArtAdaptateur
+    artifact "Bibliothèque du fournisseur\nde paiement A" <<exécutable>> as ArtFournisseur
+    artifact "canaux-notification" <<exécutable>> as ArtCanaux
+    artifact "module-domaine" <<exécutable>> as ArtModule
+    artifact "Fichier de configuration technique" <<fichier>> as Conf
+  }
+}
+
+' =====================================
+' SERVEUR DE BASE DE DONNEES
+' =====================================
+
+node "Serveur de base de données" <<device>> as ServeurBD {
+  node "SGBD relationnel" <<execution environment>> as SGBD {
+    database "Entités du noyau,\nconfiguration et\nDonneeExtension" as BD
+  }
+}
+
+' =====================================
+' SYSTEMES EXTERNES
+' =====================================
+
+node "Prestataire de paiement" <<système externe>> as Prestataire {
+  component "Service de paiement" as ServicePaiement
+}
+
+node "Service de notifications" <<système externe>> as ServiceNotif {
+  component "Service email / SMS" as ServiceEnvoi
+}
+
+' =====================================
+' COMPOSANTS MATERIALISES PAR LES ARTEFACTS
+' =====================================
+
+component "Application cliente" as AppCliente
+component "Noyau\n(Commun, Configurable,\nPoints d'extension)" as Noyau
+component "AdaptateurPaiement" as AdaptPaiement
+component "Bibliothèque du fournisseur\nde paiement A" as FournisseurA
+component "CanalEmail, CanalSms" as Canaux
+component "ModuleDomaine" as Module
+
+ArtClient ..> AppCliente : <<manifest>>
+ArtNoyau ..> Noyau : <<manifest>>
+ArtAdaptateur ..> AdaptPaiement : <<manifest>>
+ArtFournisseur ..> FournisseurA : <<manifest>>
+ArtCanaux ..> Canaux : <<manifest>>
+ArtModule ..> Module : <<manifest>>
+
+' =====================================
+' COMMUNICATIONS
+' =====================================
+
+Client --> Env : HTTPS
+Env --> SGBD : Protocole du SGBD
+Env --> Prestataire : HTTPS
+Env --> ServiceNotif : HTTPS / SMTP
+
+' =====================================
+' NOTES
+' =====================================
+
+note bottom of Client
+  L'application web est fournie par le serveur d'application
+  puis s'exécute dans le navigateur ;
+  l'application mobile est installée sur l'appareil.
+end note
+
+note bottom of Env
+  Les artefacts du noyau et des extensions sont déployés
+  dans le même environnement d'exécution.
+end note
+
+note bottom of Serveur
+  Une seule plateforme sert toutes les organisations.
+  L'organisation est une donnée, pas un nœud.
+
+  La configuration métier des organisations est stockée en base ;
+  elle peut être importée via ChargeurConfiguration.
+  Le fichier de configuration technique ne contient que
+  les paramètres du serveur (connexion à la base, adresses des services).
+end note
+
+@enduml

@@ -1,0 +1,288 @@
+@startuml
+title Noyau / Configurable (Modèles et Contrôleurs)
+
+skinparam monochrome true
+skinparam backgroundColor white
+skinparam defaultFontColor black
+skinparam classBackgroundColor white
+skinparam classBorderColor black
+skinparam packageBackgroundColor white
+skinparam packageBorderColor black
+skinparam noteBackgroundColor white
+skinparam noteBorderColor black
+skinparam ArrowColor black
+skinparam packageStyle rectangle
+skinparam dpi 120
+skinparam nodesep 25
+skinparam ranksep 35
+skinparam linetype ortho
+
+hide circle
+hide empty members
+top to bottom direction
+
+package "Noyau" {
+
+  package "Commun" {
+    package "Modèles (extrait)" {
+      class Organisation <<entité>>
+    }
+  }
+
+  package "Configurable" {
+
+    package "Modèles" {
+
+      package "Métamodèle des ressources" {
+        class TypeRessource <<entité>> {
+          id : Long
+          nom : String
+          description : String
+        }
+        class DefinitionAttribut <<entité>> {
+          id : Long
+          nom : String
+          typeDonnee : TypeDonnee
+          unite : String
+          obligatoire : Boolean
+        }
+        class DefinitionCycleVie <<entité>> {
+          id : Long
+          nom : String
+          cible : CibleCycleVie
+        }
+        class DefinitionEtat <<entité>> {
+          id : Long
+          nom : String
+          estInitial : Boolean
+          estFinal : Boolean
+          autoriseReservation : Boolean
+        }
+        class DefinitionTransition <<entité>> {
+          id : Long
+          evenement : String
+        }
+        enum TypeDonnee <<énumération>> {
+          NOMBRE
+          TEXTE
+          BOOLEEN
+          DATE
+          LISTE
+        }
+        enum CibleCycleVie <<énumération>> {
+          RESSOURCE
+          RESERVATION
+        }
+      }
+
+      package "Règles" {
+        class RegleElementaire <<entité>> {
+          id : Long
+          nom : String
+          genre : String
+          parametres : String
+          active : Boolean
+          +evaluer(contexte : ContexteEvaluation) : Boolean
+        }
+        class RegleComposite <<entité>> {
+          operateur : OperateurLogique
+          +ajouterRegle(regle : IRegle)
+          +retirerRegle(regle : IRegle)
+          +evaluer(contexte : ContexteEvaluation) : Boolean
+        }
+        enum OperateurLogique <<énumération>> {
+          ET
+          OU
+          NON
+        }
+      }
+
+      package "Types de zones" {
+        class TypeZone <<entité>> {
+          id : Long
+          nom : String
+          description : String
+        }
+      }
+
+      package "Rôles et autorisations" {
+        class Role <<entité>> {
+          id : Long
+          nom : String
+          description : String
+        }
+        class Permission <<entité>> {
+          id : Long
+          nom : String
+        }
+      }
+
+      package "Offres et modules" {
+        class DefinitionOffre <<entité>> {
+          id : Long
+          nom : String
+          description : String
+          dureeJours : Integer
+          active : Boolean
+        }
+        class ActivationModule <<entité>> {
+          id : Long
+          nomModule : String
+          version : String
+          active : Boolean
+          parametres : String
+        }
+      }
+    }
+
+    package "Contrôleurs" {
+
+      package "Chargement" as CChg {
+        class ChargeurConfiguration <<contrôleur>> {
+          +charger(organisationId : Long, source : String)
+          +valider()
+          +appliquer()
+        }
+      }
+
+      package "Définition du métamodèle" as CMeta {
+        class ControleurTypeRessource <<contrôleur>> {
+          +definirType(organisationId : Long, nom : String) : TypeRessource
+          +definirAttribut(typeId : Long, nom : String, typeDonnee : TypeDonnee)
+          +definirCycleVie(typeId : Long, cible : CibleCycleVie) : DefinitionCycleVie
+          +definirEtat(cycleId : Long, nom : String, estInitial : Boolean)
+          +definirTransition(cycleId : Long, source : Long, cible : Long, evenement : String)
+        }
+      }
+
+      package "Règles et types de zones" as CReg {
+        class ControleurRegles <<contrôleur>> {
+          +definirRegle(organisationId : Long, genre : String, parametres : String) : RegleElementaire
+          +composerRegles(operateur : OperateurLogique, regles : List<IRegle>) : RegleComposite
+          +activerRegle(id : Long)
+        }
+        class ControleurTypeZone <<contrôleur>> {
+          +definirTypeZone(organisationId : Long, nom : String) : TypeZone
+          +modifierTypeZone(id : Long, nom : String)
+        }
+      }
+
+      package "Rôles, offres et modules" as CRom {
+        class ControleurRoles <<contrôleur>> {
+          +definirRole(organisationId : Long, nom : String, permissions : List<Long>) : Role
+        }
+        class ControleurOffres <<contrôleur>> {
+          +definirOffre(organisationId : Long, nom : String, regleTarifId : Long) : DefinitionOffre
+        }
+        class ControleurModules <<contrôleur>> {
+          +activerModule(organisationId : Long, nomModule : String) : ActivationModule
+          +parametrerModule(activationId : Long, parametres : String)
+        }
+      }
+    }
+  }
+
+  package "Points d'extension" {
+    package "Interfaces (extrait)" {
+      interface IRegle <<interface>> {
+        +evaluer(contexte : ContexteEvaluation) : Boolean
+      }
+      class ContexteEvaluation <<objet valeur>>
+      interface IExtensionDomaine <<interface>>
+    }
+  }
+}
+
+' L'organisation possède sa configuration
+Organisation "1" --> "0..*" TypeRessource : définit
+Organisation "1" --> "0..*" TypeZone : définit
+Organisation "1" --> "0..*" Role : définit
+Organisation "1" --> "0..*" DefinitionOffre : propose
+Organisation "1" --> "0..*" ActivationModule : active
+Organisation "1" --> "0..*" RegleElementaire : définit
+Organisation "1" --> "0..*" RegleComposite : définit
+
+' Métamodèle des ressources
+TypeRessource "1" *-- "0..*" DefinitionAttribut : possède
+TypeRessource "1" *-- "0..2" DefinitionCycleVie : définit les cycles
+TypeRessource "0..*" --> "0..*" IRegle : régi par
+DefinitionCycleVie "1" *-- "1..*" DefinitionEtat : contient
+DefinitionCycleVie "1" *-- "0..*" DefinitionTransition : définit
+DefinitionTransition "0..*" --> "1" DefinitionEtat : source
+DefinitionTransition "0..*" --> "1" DefinitionEtat : cible
+DefinitionTransition "0..*" --> "0..1" IRegle : garde
+
+' Pattern Composite
+RegleElementaire ..|> IRegle
+RegleComposite ..|> IRegle
+RegleComposite o--> "1..*" IRegle : regles
+IRegle ..> ContexteEvaluation
+
+note bottom of IRegle
+  Pattern Composite
+  Une règle composée se traite comme une règle élémentaire
+  (tarification composée de durée, horaire, profil, abonnement...)
+  IRegle est un contrat du noyau (Points d'extension) :
+  une extension peut fournir ses propres règles.
+end note
+
+note right of RegleElementaire
+  Le genre identifie l'implémentation de la règle,
+  y compris celles fournies par une extension.
+  Les paramètres permettent de configurer cette règle.
+  L'évaluation peut être déléguée à l'extension correspondante.
+end note
+
+note bottom of DefinitionCycleVie
+  Un cycle de vie est identifié par sa cible
+  (RESSOURCE ou RESERVATION).
+  Contrainte : au plus un cycle par cible
+  et par type de ressource.
+end note
+
+note right of RegleComposite
+  Les associations vers IRegle représentent
+  le polymorphisme à l'exécution.
+  En base, les références doivent identifier
+  les entités concrètes et leur type.
+end note
+
+' Rôles et offres
+Role "0..*" -- "0..*" Permission : regroupe
+DefinitionOffre "0..*" --> "0..1" IRegle : applique le tarif
+
+' Contrôleurs vers modèles
+CChg ..> CMeta : «charge»
+CChg ..> CReg : «charge»
+CChg ..> CRom : «charge»
+
+ControleurTypeRessource ..> TypeRessource
+ControleurTypeRessource ..> DefinitionAttribut
+ControleurTypeRessource ..> DefinitionCycleVie
+ControleurTypeRessource ..> DefinitionEtat
+ControleurTypeRessource ..> DefinitionTransition
+
+ControleurRegles ..> RegleElementaire
+ControleurRegles ..> RegleComposite
+ControleurRegles ..> IRegle
+
+ControleurTypeZone ..> TypeZone
+ControleurRoles ..> Role
+ControleurRoles ..> Permission
+ControleurOffres ..> DefinitionOffre
+ControleurOffres ..> IRegle
+ControleurModules ..> ActivationModule
+ControleurModules ..> IExtensionDomaine
+
+legend bottom
+  Les classes de ce paquetage forment le métamodèle (écrit une fois dans le noyau).
+  Leurs objets forment la configuration d'une organisation :
+  ils apparaissent dans les diagrammes d'objets.
+  Aucune classe de ce paquetage ne dépend du paquetage Commun :
+  l'organisation navigue vers sa configuration.
+  Zone (instance) est dans Commun/Modèles ; seul son type TypeZone est configurable.
+  IRegle et ContexteEvaluation sont dans Points d'extension/Interfaces ;
+  RegleElementaire et RegleComposite les implémentent ici.
+endlegend
+
+@enduml

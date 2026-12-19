@@ -1,0 +1,75 @@
+@startuml
+title Diagramme de classes : vue d'ensemble des paquetages
+
+skinparam monochrome true
+skinparam backgroundColor white
+skinparam defaultFontColor black
+skinparam packageBackgroundColor white
+skinparam packageBorderColor black
+skinparam ArrowColor black
+skinparam packageStyle rectangle
+skinparam dpi 120
+skinparam nodesep 30
+skinparam ranksep 40
+skinparam linetype ortho
+
+hide empty members
+top to bottom direction
+
+package "Noyau" {
+
+  package "Commun" {
+    package "Modèles" as CommunModeles {
+    }
+    package "Contrôleurs" as CommunControleurs {
+    }
+  }
+
+  package "Configurable" {
+    package "Modèles" as ConfigModeles {
+    }
+    package "Contrôleurs" as ConfigControleurs {
+    }
+  }
+
+  package "Points d'extension" {
+    package "Interfaces" as PtsInterfaces {
+    }
+  }
+}
+
+package "Extensible" {
+  package "Modèles" as ExtModeles {
+  }
+  package "Contrôleurs" as ExtControleurs {
+  }
+}
+
+' Dépendances à l'intérieur de chaque paquetage
+CommunControleurs ..> CommunModeles : «use»
+ConfigControleurs ..> ConfigModeles : «use»
+ExtControleurs ..> ExtModeles : «use»
+
+' Le commun s'appuie sur le configurable et sur les contrats
+CommunModeles ..> ConfigModeles : «use»
+CommunControleurs ..> ConfigModeles : «use»
+CommunControleurs ..> PtsInterfaces : «use»
+
+' Le configurable s'appuie sur les contrats
+ConfigControleurs ..> PtsInterfaces : «use»
+ConfigModeles ..> PtsInterfaces : «use»
+
+' L'extensible s'appuie sur les contrats
+ExtControleurs ..> PtsInterfaces : «use»
+ExtModeles ..> ConfigModeles : «use»
+
+legend bottom
+  Points d'extension ne contient que des interfaces (contrats) :
+  ni modèles ni contrôleurs.
+  Le noyau ne dépend d'aucune extension :
+  seules les extensions dépendent des points d'extension.
+  Aucun cycle entre paquetages :
+  Commun -> Configurable -> Points d'extension <- Extensible.
+endlegend
+
+@enduml

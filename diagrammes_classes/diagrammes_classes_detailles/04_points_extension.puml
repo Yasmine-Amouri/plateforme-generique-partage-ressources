@@ -1,0 +1,116 @@
+@startuml
+title Noyau / Points d'extension
+
+skinparam monochrome true
+skinparam backgroundColor white
+skinparam defaultFontColor black
+skinparam classBackgroundColor white
+skinparam classBorderColor black
+skinparam packageBackgroundColor white
+skinparam packageBorderColor black
+skinparam noteBackgroundColor white
+skinparam noteBorderColor black
+skinparam ArrowColor black
+skinparam packageStyle rectangle
+skinparam dpi 120
+skinparam nodesep 25
+skinparam ranksep 35
+skinparam linetype ortho
+
+hide circle
+hide empty members
+top to bottom direction
+
+package "Noyau" {
+
+  package "Points d'extension" {
+
+    package "Interfaces" {
+
+      package "Paiement" {
+        interface IFournisseurPaiement <<interface>> {
+          +payer(montant : Decimal, devise : String) : String
+          +rembourser(idTransaction : String, montant : Decimal) : Boolean
+        }
+      }
+
+      package "Notification" {
+        interface ICanalNotification <<interface>> {
+          +envoyer(adresse : String, message : String) : Boolean
+        }
+      }
+
+      package "Règles" {
+        interface IRegle <<interface>> {
+          +evaluer(contexte : ContexteEvaluation) : Boolean
+        }
+
+        class ContexteEvaluation <<objet valeur>> {
+          utilisateurId : Long
+          ressourceId : Long
+          debut : DateHeure
+          fin : DateHeure
+          zoneId : Long
+          donnees : Map
+        }
+      }
+
+      package "Extension de domaine" {
+        interface IExtensionDomaine <<interface>> {
+          +nom() : String
+          +version() : String
+          +avantOperation(operation : String, contexte : ContexteExtension)
+          +apresOperation(operation : String, contexte : ContexteExtension)
+        }
+
+        class ContexteExtension <<objet valeur>> {
+          organisationId : Long
+          utilisateurId : Long
+          donnees : Map
+        }
+      }
+    }
+  }
+}
+
+IExtensionDomaine ..> ContexteExtension
+IRegle ..> ContexteEvaluation
+
+note right of IRegle
+  Contrat des conditions configurables,
+  évaluées par MoteurRegles.
+
+  Implémenté dans Configurable
+  (RegleElementaire, RegleComposite : Composite)
+  et par les extensions qui fournissent
+  leurs propres règles.
+end note
+
+note right of IExtensionDomaine
+  Contrat générique du noyau : il permet aux contrôleurs
+  de solliciter des fonctionnalités fournies par les extensions,
+  sans connaître leurs implémentations concrètes.
+
+  Interface générale : elle devra être divisée en plusieurs
+  interfaces plus spécialisées (principe de ségrégation
+  des interfaces).
+end note
+
+legend bottom
+  Les interfaces sont définies par le noyau,
+  qui est propriétaire des contrats.
+
+  Ce paquetage ne contient ni classe persistée ni logique métier :
+  il n'a donc ni Modèles ni Contrôleurs.
+
+  Aucune interface ne contient de notion propre à un domaine.
+
+  Interfaces utilisées par :
+  - ControleurFacturation (paiement)
+  - ControleurNotification (notification)
+  - ControleurReservation, ControleurUsage,
+    ControleurDeploiement et ControleurModules (extension de domaine)
+  - MoteurRegles, ControleurRegles et ControleurOffres (règles)
+endlegend
+
+@enduml
